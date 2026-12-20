@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useId } from "react";
+import { useState } from "react";
 import {
   ArrowRightLeft,
   BookOpen,
@@ -14,7 +14,7 @@ import Header from "@/app/components/Header";
 import CodeInput from "@/app/components/CodeInput";
 import CodeOutput from "@/app/components/CodeOutput";
 import LanguageSelector from "@/app/components/LanguageSelector";
-import ModelSelector from "@/app/components/ModelSelector";
+import { runCloud, models, type Task } from "@/app/utils/cloud";
 import HistoryPanel, { type HistoryEntry } from "@/app/components/HistoryPanel";
 import LoadingAnimation from "@/app/components/LoadingAnimation";
 import { ToastContainer, useToast } from "@/app/components/Toast";
@@ -59,14 +59,14 @@ const TABS = [
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function HomePage() {
-  const uid = useId();
+
 
   // ── Core state ──
   const [code, setCode] = useState("");
   const [activeTab, setActiveTab] = useState<ActiveTab>("translate");
-  const [sourceLang, setSourceLang] = useState<SupportedLanguage>("python");
-  const [targetLang, setTargetLang] = useState<SupportedLanguage>("javascript");
-  const [model, setModel] = useState("codellama");
+  const [sourceLang, setSourceLang] = useState<SupportedLanguage>("rust");
+  const [targetLang, setTargetLang] = useState<SupportedLanguage>("cpp");
+  const [model, setModel] = useState<typeof models[number]>(models[0]);
   const [eli5, setEli5] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
@@ -81,86 +81,47 @@ export default function HomePage() {
   // ── Toast ──
   const { toasts, addToast, removeToast } = useToast();
 
-  // ─── Auto-detect language ─────────────────────────────────────────────────
-  const handleDetect = useCallback(async () => {
-    if (!code.trim()) return;
-    setIsDetecting(true);
+  const examples: Partial<Record<SupportedLanguage, string>> = {
+    rust: process.env.NEXT_PUBLIC_EXAMPLE_RS,
+    cpp: process.env.NEXT_PUBLIC_EXAMPLE_CPP,
+    r: process.env.NEXT_PUBLIC_EXAMPLE_R,
+  };
+  const sample = examples[sourceLang];
+  const resetOutput = () => setOutput({content: "", isLoading: false, action: "translated"});
+  const compare = () => {
+    if (code && code !== sample && !window.confirm("Replace this snippet with the example?")) return;
+    const from = sample ? sourceLang : "rust";
+    const to = examples[targetLang] && targetLang !== from ? targetLang : from === "cpp" ? "r" : "cpp";
+    setSourceLang(from);
+    setTargetLang(to);
+    setActiveTab("translate");
+    setCode(examples[from]!);
+    setOutput({content: examples[to]!, isLoading: false, action: "translated", model: "Reference example"});
+    addToast("Both examples print mean=6.0, above=2", "success");
+  };
+
+  const run = async (task: Task) => {
+    if (output.isLoading || isDetecting) return;
+    const action = task === "translate" ? "translated" : task === "explain" ? "explained" : "commented";
+    if (task === "detect") setIsDetecting(true);
+    else setOutput({content: "", isLoading: true, action});
     try {
-      const res = await fetch("/api/detect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, model }),
-      });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-      setSourceLang(data.language as SupportedLanguage);
-      addToast(`Detected: ${data.language}`, "success");
+      const data = await runCloud(task, {code, sourceLang, targetLang, eli5, model});
+      if (task === "detect") {
+        resetOutput();
+        setSourceLang(data.result as SupportedLanguage);
+        addToast("Detected " + data.result, "success");
+      } else {
+        setOutput({content: data.result, isLoading: false, action, elapsed: data.elapsed, model});
+        addHistoryEntry(action, data.result);
+      }
     } catch (err) {
-      addToast(err instanceof Error ? err.message : "Detection failed", "error");
+      setOutput(prev => ({...prev, isLoading: false}));
+      addToast(err instanceof Error ? err.message : "Check your Puter sign-in and AI quota.", "error");
     } finally {
       setIsDetecting(false);
     }
-  }, [code, model, addToast]);
-
-  // ─── Translate ────────────────────────────────────────────────────────────
-  const handleTranslate = useCallback(async () => {
-    if (!code.trim()) return addToast("Please paste some code first.", "info");
-    setOutput({ content: "", isLoading: true, action: "translated" });
-    try {
-      const res = await fetch("/api/translate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, sourceLang, targetLang, model }),
-      });
-      const data = await res.json();
-      if (!res.ok || data.error) throw new Error(data.error || "Translation failed");
-      setOutput({ content: data.result, isLoading: false, elapsed: data.elapsed, model: data.model, action: "translated" });
-      addHistoryEntry("translated", data.result);
-    } catch (err) {
-      setOutput((p) => ({ ...p, isLoading: false }));
-      addToast(err instanceof Error ? err.message : "Translation failed", "error");
-    }
-  }, [code, sourceLang, targetLang, model, addToast]);
-
-  // ─── Explain ──────────────────────────────────────────────────────────────
-  const handleExplain = useCallback(async () => {
-    if (!code.trim()) return addToast("Please paste some code first.", "info");
-    setOutput({ content: "", isLoading: true, action: "explained" });
-    try {
-      const res = await fetch("/api/explain", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, language: sourceLang, eli5, model }),
-      });
-      const data = await res.json();
-      if (!res.ok || data.error) throw new Error(data.error || "Explanation failed");
-      setOutput({ content: data.result, isLoading: false, elapsed: data.elapsed, model: data.model, action: "explained" });
-      addHistoryEntry("explained", data.result);
-    } catch (err) {
-      setOutput((p) => ({ ...p, isLoading: false }));
-      addToast(err instanceof Error ? err.message : "Explanation failed", "error");
-    }
-  }, [code, sourceLang, eli5, model, addToast]);
-
-  // ─── Comment ──────────────────────────────────────────────────────────────
-  const handleComment = useCallback(async () => {
-    if (!code.trim()) return addToast("Please paste some code first.", "info");
-    setOutput({ content: "", isLoading: true, action: "commented" });
-    try {
-      const res = await fetch("/api/comment", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, language: sourceLang, model }),
-      });
-      const data = await res.json();
-      if (!res.ok || data.error) throw new Error(data.error || "Comment generation failed");
-      setOutput({ content: data.result, isLoading: false, elapsed: data.elapsed, model: data.model, action: "commented" });
-      addHistoryEntry("commented", data.result);
-    } catch (err) {
-      setOutput((p) => ({ ...p, isLoading: false }));
-      addToast(err instanceof Error ? err.message : "Comment generation failed", "error");
-    }
-  }, [code, sourceLang, model, addToast]);
+  };
 
   // ─── History helpers ──────────────────────────────────────────────────────
   const addHistoryEntry = (action: HistoryEntry["action"], outputContent: string) => {
@@ -174,7 +135,7 @@ export default function HomePage() {
       targetLang: action === "translated" ? targetLang : undefined,
       eli5: action === "explained" ? eli5 : undefined,
     };
-    setHistory((prev) => [entry, ...prev]);
+    setHistory((prev) => [entry, ...prev.slice(0, 19)]);
   };
 
   const restoreFromHistory = (entry: HistoryEntry) => {
@@ -201,7 +162,7 @@ export default function HomePage() {
     <div className="flex min-h-screen flex-col">
       <Header />
 
-      <main className="flex flex-1 flex-col gap-4 px-4 py-5 sm:px-6 max-w-[1600px] mx-auto w-full">
+      <main aria-busy={output.isLoading || isDetecting} ref={el => { if (el) el.inert = output.isLoading || isDetecting; }} className="flex flex-1 flex-col gap-4 px-4 py-5 sm:px-6 max-w-[1600px] mx-auto w-full">
 
         {/* ── Hero strip ─────────────────────────────────────────────── */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -216,24 +177,28 @@ export default function HomePage() {
                 Explainer
               </span>
             </h2>
-            <p className="mt-1 font-body text-sm text-white/35">
-              Powered by Ollama · 100% local · Zero data leaks
+            <p className="mt-1 font-body text-sm text-white/70">
+              AI actions send code to Puter and its model provider. Sign-in and usage limits may apply. Never submit secrets.
             </p>
           </div>
 
           {/* Model selector */}
-          <ModelSelector value={model} onChange={setModel} />
+          <select aria-label="Cloud model" value={model}
+            onChange={e => setModel(e.target.value as typeof model)}
+            className="rounded-xl border border-white/15 bg-slate-900 px-4 py-3 text-sm text-cyan-200">
+            {models.map(m => <option key={m} value={m}>{m}</option>)}
+          </select>
         </div>
 
         {/* ── Tab bar ─────────────────────────────────────────────────── */}
-        <div className="flex items-center gap-1.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-1.5">
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => { setActiveTab(tab.id); resetOutput(); }}
                 className={cn(
                   "flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-display font-semibold transition-all duration-200",
                   isActive
@@ -254,6 +219,10 @@ export default function HomePage() {
 
         {/* ── Options bar ─────────────────────────────────────────────── */}
         <div className="glass-panel px-5 py-4">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <span className="text-sm text-white/70">Compare the same calculation in Rust, R or C++ without signing in.</span>
+            <button className="rounded-lg border border-cyan-400/30 px-3 py-2 text-sm text-cyan-200 hover:bg-cyan-400/10" onClick={compare}>Compare examples</button>
+          </div>
           <div className="flex flex-wrap items-end gap-4">
             {/* Language controls */}
             <div className="flex flex-1 flex-wrap items-end gap-3 min-w-0">
@@ -261,7 +230,7 @@ export default function HomePage() {
                 <LanguageSelector
                   label="Source language"
                   value={sourceLang}
-                  onChange={setSourceLang}
+                  onChange={lang => { setSourceLang(lang); resetOutput(); }}
                   includeAuto={false}
                   accentColor="cyan"
                 />
@@ -273,6 +242,8 @@ export default function HomePage() {
                   <button
                     onClick={() => {
                       if (targetLang !== "auto") {
+                        if (output.content && output.action === "translated") setCode(output.content);
+                        resetOutput();
                         setSourceLang(targetLang);
                         setTargetLang(sourceLang);
                       }
@@ -287,7 +258,7 @@ export default function HomePage() {
                     <LanguageSelector
                       label="Target language"
                       value={targetLang}
-                      onChange={setTargetLang}
+                      onChange={lang => { setTargetLang(lang); resetOutput(); }}
                       accentColor="violet"
                     />
                   </div>
@@ -329,13 +300,7 @@ export default function HomePage() {
 
             {/* Action button */}
             <button
-              onClick={
-                activeTab === "translate"
-                  ? handleTranslate
-                  : activeTab === "explain"
-                  ? handleExplain
-                  : handleComment
-              }
+              onClick={() => run(activeTab)}
               disabled={output.isLoading || !code.trim()}
               className={cn(
                 "flex items-center gap-2 rounded-xl px-5 py-2.5 font-display text-sm font-bold tracking-wide transition-all duration-200 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed",
@@ -368,13 +333,20 @@ export default function HomePage() {
         </div>
 
         {/* ── Split editor ────────────────────────────────────────────── */}
-        <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-2" style={{ minHeight: "500px" }}>
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-2" style={{ minHeight: "500px" }}>
           {/* Input panel */}
-          <div className="h-[500px] lg:h-auto">
+          <div className="min-w-0 h-[500px] lg:h-auto">
             <CodeInput
               value={code}
-              onChange={setCode}
-              onDetect={handleDetect}
+              onChange={value => { setCode(value); resetOutput(); }}
+              onDetect={() => run("detect")}
+              sample={sample}
+              onSample={value => {
+                if (code.trim() && !window.confirm("Replace your current code with the example?")) return;
+                if (!sample) setSourceLang("python");
+                setCode(value);
+                setOutput({content: "", isLoading: false, action: "translated"});
+              }}
               isDetecting={isDetecting}
               label="Input Code"
               placeholder={`Paste ${currentTab.label === "Translate" ? "your source code here" : "the code you want to " + currentTab.label.toLowerCase()}…`}
@@ -382,7 +354,7 @@ export default function HomePage() {
           </div>
 
           {/* Output panel */}
-          <div className="h-[500px] lg:h-auto">
+          <div className="min-w-0 h-[500px] lg:h-auto">
             <CodeOutput
               content={output.content}
               language={activeTab === "translate" ? targetLang : sourceLang}
@@ -418,20 +390,20 @@ export default function HomePage() {
           {[
             {
               icon: "🌐",
-              title: "14 Languages",
-              body: "Python, JS, TS, Java, C++, Go, Rust, PHP, Ruby, Swift, Kotlin, Bash, SQL and more.",
+              title: "15 Languages",
+              body: "Python, JS, TS, Java, C++, Go, Rust, R, PHP, Ruby, Swift, Kotlin, Bash, SQL and more.",
               color: "cyan",
             },
             {
               icon: "🔒",
-              title: "100% Local AI",
-              body: "Runs entirely via Ollama on your machine. Your code never leaves your computer.",
+              title: "Session history",
+              body: "Revisit your last 20 outputs in this tab. Refresh to clear this list.",
               color: "violet",
             },
             {
               icon: "⚡",
-              title: "Zero Latency",
-              body: "No network round-trips to external APIs. Just fast, private AI on your own hardware.",
+              title: "Check the result",
+              body: "Review and test generated code before use. This editor never executes it.",
               color: "emerald",
             },
           ].map((card) => (
@@ -462,10 +434,10 @@ export default function HomePage() {
         {/* ── Footer ──────────────────────────────────────────────────── */}
         <footer className="mt-2 flex items-center justify-between border-t border-white/[0.05] pt-4 pb-2">
           <p className="font-body text-xs text-white/20">
-            NeuralCode · Built with Next.js + Ollama
+            NeuralCode · Built with Next.js + Puter
           </p>
           <p className="font-mono text-[10px] text-white/15">
-            v1.0.0 · MIT License
+            Web edition
           </p>
         </footer>
       </main>

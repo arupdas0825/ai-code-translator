@@ -7,6 +7,8 @@ import { codeStats, cn } from "@/app/utils/helpers";
 interface CodeInputProps {
   value: string;
   onChange: (code: string) => void;
+  sample?: string;
+  onSample: (code: string) => void;
   onDetect?: () => void;
   isDetecting?: boolean;
   placeholder?: string;
@@ -30,6 +32,7 @@ if __name__ == "__main__":
 export default function CodeInput({
   value,
   onChange,
+  sample, onSample,
   onDetect,
   isDetecting = false,
   placeholder = "Paste your code here…",
@@ -44,19 +47,19 @@ export default function CodeInput({
   }, [onChange]);
 
   const handleSample = useCallback(() => {
-    onChange(SAMPLE_PYTHON);
+    onSample(sample ?? SAMPLE_PYTHON);
     textareaRef.current?.focus();
-  }, [onChange]);
+  }, [sample, onSample]);
 
   return (
     <div className="glass-panel flex h-full flex-col overflow-hidden">
       {/* Panel header */}
-      <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5">
+      <div className="flex flex-wrap gap-2 items-center justify-between border-b border-white/[0.06] px-5 py-3.5">
         <div className="flex items-center gap-2.5">
           <Code size={15} className="text-white/40" />
           <span className="font-display text-sm font-semibold text-white/75">{label}</span>
           {stats && (
-            <div className="flex items-center gap-2 text-[10px] font-mono text-white/25">
+            <div className="flex items-center gap-2 text-[10px] font-mono text-white/55">
               <span>{stats.lines} lines</span>
               <span className="text-white/10">·</span>
               <span>{stats.chars} chars</span>
@@ -71,7 +74,7 @@ export default function CodeInput({
             className="flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.03] px-2.5 py-1.5 text-xs font-display font-medium text-white/35 transition-all duration-200 hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-white/65"
           >
             <Wand2 size={11} />
-            Sample
+            {sample ? "Sample" : "Python sample"}
           </button>
 
           {/* Auto-detect */}
@@ -101,7 +104,7 @@ export default function CodeInput({
           {value && (
             <button
               onClick={handleClear}
-              className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-xs font-display font-medium text-white/30 transition-all duration-200 hover:border-red-500/25 hover:bg-red-500/8 hover:text-red-400/70"
+              className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-xs font-display font-medium text-white/60 transition-all duration-200 hover:border-red-500/25 hover:bg-red-500/8 hover:text-red-400/70"
             >
               <Trash2 size={11} />
               Clear
@@ -127,13 +130,14 @@ export default function CodeInput({
 
           <textarea
             ref={textareaRef}
+            aria-label="Source code"
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={placeholder}
             spellCheck={false}
             autoCapitalize="none"
             autoCorrect="off"
-            className="flex-1 resize-none bg-transparent px-4 py-4 font-mono text-[13px] leading-[1.75rem] text-white/80 placeholder:text-white/18 outline-none h-full overflow-auto"
+            className="min-w-0 flex-1 resize-none bg-transparent px-4 py-4 font-mono text-[13px] leading-[1.75rem] text-white/80 placeholder:text-white/18 outline-none h-full overflow-auto"
             style={{ caretColor: "rgba(34,211,238,0.8)" }}
           />
         </div>

@@ -4,19 +4,19 @@ import "../styles/globals.css";
 export const metadata = {
   title: "Neural Code — AI Translator & Explainer",
   description:
-    "Translate, explain, and comment code across languages using local AI. No API keys. No data leaks.",
+    "Translate, explain, and comment code across languages in your browser using cloud AI.",
   keywords: [
     "code translator",
     "AI explainer",
     "code converter",
-    "ollama",
+    "Rust", "R", "C++",
     "LLM",
     "developer tools",
   ],
   authors: [{ name: "Neural Code Team" }],
   openGraph: {
     title: "Neural Code — AI Code Translator & Explainer",
-    description: "AI-powered code translation & explanation, running locally.",
+    description: "AI-powered code translation & explanation, powered by cloud models.",
     type: "website",
   },
 };

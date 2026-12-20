@@ -22,6 +22,7 @@ const ORDERED_LANGS: SupportedLanguage[] = [
   "c",
   "go",
   "rust",
+  "r",
   "php",
   "ruby",
   "swift",
@@ -39,6 +40,7 @@ const LANG_ICONS: Partial<Record<SupportedLanguage, string>> = {
   c: "🔧",
   go: "🐹",
   rust: "🦀",
+  r: "📊",
   php: "🐘",
   ruby: "💎",
   swift: "🍎",
@@ -67,11 +69,12 @@ export default function LanguageSelector({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-[10px] font-display font-semibold uppercase tracking-widest text-white/30">
+      <label className="text-[10px] font-display font-semibold uppercase tracking-widest text-white/60">
         {label}
       </label>
       <div className="relative">
         <select
+          aria-label={label}
           value={value}
           onChange={(e) => onChange(e.target.value as SupportedLanguage)}
           disabled={disabled}
@@ -89,7 +92,7 @@ export default function LanguageSelector({
         </select>
         <ChevronDown
           size={14}
-          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-white/30"
+          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-white/60"
         />
       </div>
     </div>

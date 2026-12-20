@@ -1,8 +1,17 @@
 {
-  "extends": ["next/core-web-vitals"],
+  "extends": [
+    "next/core-web-vitals"
+  ],
   "rules": {
     "no-unused-vars": "warn",
-    "no-console": ["warn", { "allow": ["error", "warn"] }],
-    "@typescript-eslint/no-explicit-any": "warn"
+    "no-console": [
+      "warn",
+      {
+        "allow": [
+          "error",
+          "warn"
+        ]
+      }
+    ]
   }
 }

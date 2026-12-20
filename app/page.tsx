@@ -7,8 +7,6 @@ import {
   MessageSquareCode,
   BrainCircuit,
   Sparkles,
-  ChevronDown,
-  ChevronUp,
 } from "lucide-react";
 import Header from "@/app/components/Header";
 import CodeInput from "@/app/components/CodeInput";
@@ -16,7 +14,6 @@ import CodeOutput from "@/app/components/CodeOutput";
 import LanguageSelector from "@/app/components/LanguageSelector";
 import { runCloud, models, type Task } from "@/app/utils/cloud";
 import HistoryPanel, { type HistoryEntry } from "@/app/components/HistoryPanel";
-import LoadingAnimation from "@/app/components/LoadingAnimation";
 import { ToastContainer, useToast } from "@/app/components/Toast";
 import { cn } from "@/app/utils/helpers";
 import type { SupportedLanguage } from "@/app/utils/prompts";
@@ -198,20 +195,21 @@ export default function HomePage() {
             return (
               <button
                 key={tab.id}
+                aria-pressed={isActive}
                 onClick={() => { setActiveTab(tab.id); resetOutput(); }}
                 className={cn(
-                  "flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-display font-semibold transition-all duration-200",
+                  "flex flex-1 items-center justify-center gap-1 sm:gap-2 rounded-xl px-1 sm:px-4 py-2.5 text-xs sm:text-sm font-display font-semibold transition-all duration-200",
                   isActive
                     ? tab.color === "cyan"
                       ? "bg-cyan-500/15 text-cyan-400 border border-cyan-500/25 shadow-[0_0_20px_rgba(34,211,238,0.08)]"
                       : tab.color === "violet"
                       ? "bg-violet-500/15 text-violet-400 border border-violet-500/25 shadow-[0_0_20px_rgba(167,139,250,0.08)]"
                       : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 shadow-[0_0_20px_rgba(52,211,153,0.08)]"
-                    : "text-white/35 border border-transparent hover:text-white/60 hover:bg-white/[0.04]"
+                    : "text-white/65 border border-transparent hover:text-white/60 hover:bg-white/[0.04]"
                 )}
               >
-                <Icon size={15} />
-                <span className="hidden sm:inline">{tab.label}</span>
+                <Icon size={15} className="hidden sm:block" />
+                <span>{tab.label}</span>
               </button>
             );
           })}
@@ -225,8 +223,8 @@ export default function HomePage() {
           </div>
           <div className="flex flex-wrap items-end gap-4">
             {/* Language controls */}
-            <div className="flex flex-1 flex-wrap items-end gap-3 min-w-0">
-              <div className="min-w-[140px] flex-1 sm:max-w-[200px]">
+            <div className="flex basis-full sm:flex-1 flex-wrap items-end gap-2 min-w-0">
+              <div className="min-w-[108px] flex-1 sm:max-w-[200px]">
                 <LanguageSelector
                   label="Source language"
                   value={sourceLang}
@@ -254,7 +252,7 @@ export default function HomePage() {
                     <ArrowRightLeft size={14} />
                   </button>
 
-                  <div className="min-w-[140px] flex-1 sm:max-w-[200px]">
+                  <div className="min-w-[108px] flex-1 sm:max-w-[200px]">
                     <LanguageSelector
                       label="Target language"
                       value={targetLang}
@@ -303,7 +301,7 @@ export default function HomePage() {
               onClick={() => run(activeTab)}
               disabled={output.isLoading || !code.trim()}
               className={cn(
-                "flex items-center gap-2 rounded-xl px-5 py-2.5 font-display text-sm font-bold tracking-wide transition-all duration-200 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed",
+                "flex w-full sm:w-auto justify-center items-center gap-2 rounded-xl px-5 py-2.5 font-display text-sm font-bold tracking-wide transition-all duration-200 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed",
                 activeTab === "translate"
                   ? "bg-cyan-500/20 text-cyan-400 border border-cyan-500/35 hover:bg-cyan-500/30 shadow-[0_0_20px_rgba(34,211,238,0.1)] hover:shadow-[0_0_30px_rgba(34,211,238,0.2)]"
                   : activeTab === "explain"

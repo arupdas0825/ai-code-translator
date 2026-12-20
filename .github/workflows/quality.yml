@@ -15,7 +15,16 @@ jobs:
           node-version: 22
       - run: node --test quality/manifest.test.cjs
       - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends r-base-core
+      - run: bash quality/examples.sh
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: '1'
       - run: npm audit --omit=dev --audit-level=critical
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neuralcode-web
+          path: out/
+          if-no-files-found: error
+          retention-days: 14

@@ -9,6 +9,7 @@ export type SupportedLanguage =
   | "cpp"
   | "c"
   | "go"
+  | "r"
   | "rust"
   | "php"
   | "ruby"
@@ -27,6 +28,7 @@ export const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
   c: "C",
   go: "Go",
   rust: "Rust",
+  r: "R",
   php: "PHP",
   ruby: "Ruby",
   swift: "Swift",
@@ -45,6 +47,7 @@ export const LANGUAGE_EXTENSIONS: Partial<Record<SupportedLanguage, string>> = {
   c: "c",
   go: "go",
   rust: "rs",
+  r: "R",
   php: "php",
   ruby: "rb",
   swift: "swift",
@@ -154,7 +157,7 @@ Commented ${language} code (output ONLY the code with comments, nothing else):`;
 export function buildDetectionPrompt(code: string): string {
   return `Identify the programming language of the following code snippet.
 Respond with ONLY the language name in lowercase from this exact list:
-python, javascript, typescript, java, cpp, c, go, rust, php, ruby, swift, kotlin, bash, sql
+python, javascript, typescript, java, cpp, c, go, rust, r, php, ruby, swift, kotlin, bash, sql
 
 If you are unsure, respond with the closest match.
 Do NOT output anything else — no explanation, no punctuation, just the single word.

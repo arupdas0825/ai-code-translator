@@ -29,7 +29,7 @@ export function buildFilename(
   language: SupportedLanguage | string,
   action: "translated" | "explained" | "commented"
 ): string {
-  const ext = LANGUAGE_EXTENSIONS[language as SupportedLanguage] ?? "txt";
+  const ext = action === "explained" ? "md" : LANGUAGE_EXTENSIONS[language as SupportedLanguage] ?? "txt";
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   return `neural-code_${action}_${timestamp}.${ext}`;
 }

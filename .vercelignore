@@ -1,0 +1,8 @@
+*.docx
+.github/
+quality/
+setup.*
+build/
+out/
+*.log
+.env*

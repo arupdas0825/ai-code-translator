@@ -7,7 +7,7 @@ export default function Header() {
   const [status, setStatus] = useState("Connecting…");
   return <header className="border-b border-white/10 bg-black/30">
     <Script src="https://js.puter.com/v2/" strategy="afterInteractive"
-      onReady={() => setStatus(window.puter ? "Puter connected" : "Reload to connect")}
+      onReady={() => setStatus(typeof window.puter?.ai?.chat === "function" ? "Cloud SDK ready" : "Reload to connect")}
       onError={() => setStatus("Cloud unavailable")} />
     <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-5 py-4">
       <h1 className="flex items-center text-lg font-bold text-white">

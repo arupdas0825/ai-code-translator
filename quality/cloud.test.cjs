@@ -34,3 +34,18 @@ test('preserve markdown, reject blank responses, invalid input and cancelled sig
   await assert.rejects(runCloud('translate',{...input,code:'x'.repeat(15001)},provider('')), /15,000/)
   await assert.rejects(runCloud('translate',input,{auth:{isSignedIn:()=>false,signIn:async()=>{}}}), /Sign in/)
 })
+
+test('provider text blocks and interrupted authentication', async () => {
+  const response = await runCloud('translate', input, provider([{type:'text',text:'int main() {}'}]))
+  assert.equal(response.result, 'int main() {}')
+  const controller = new AbortController()
+  let calls = 0
+  const engine = {
+    auth:{isSignedIn:()=>false,signIn:()=>new Promise(()=>{})},
+    ai:{chat:()=>{calls++}}
+  }
+  const pending = runCloud('translate',input,engine,controller.signal)
+  controller.abort()
+  await assert.rejects(pending, /Stopped waiting/)
+  assert.equal(calls,0)
+})

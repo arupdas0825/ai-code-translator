@@ -14,13 +14,18 @@ jobs:
         with:
           node-version: 22
       - run: node --test quality/manifest.test.cjs
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --include=dev
       - run: npm test
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends r-base-core
       - run: bash quality/examples.sh
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: '1'
+      - name: Exercise the Vercel static output in Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/pip" install playwright==1.55.0
+          "$RUNNER_TEMP/browser/bin/python" quality/web.py
       - run: npm audit --omit=dev --audit-level=critical
       - uses: actions/upload-artifact@v4
         with:

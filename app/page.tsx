@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowRightLeft,
   BookOpen,
@@ -97,13 +97,16 @@ export default function HomePage() {
     addToast("Both examples print mean=6.0, above=2", "success");
   };
 
+  const pending = useRef<AbortController | null>(null);
   const run = async (task: Task) => {
-    if (output.isLoading || isDetecting) return;
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
     const action = task === "translate" ? "translated" : task === "explain" ? "explained" : "commented";
     if (task === "detect") setIsDetecting(true);
     else setOutput({content: "", isLoading: true, action});
     try {
-      const data = await runCloud(task, {code, sourceLang, targetLang, eli5, model});
+      const data = await runCloud(task, {code, sourceLang, targetLang, eli5, model}, window.puter, controller.signal);
       if (task === "detect") {
         resetOutput();
         setSourceLang(data.result as SupportedLanguage);
@@ -116,6 +119,7 @@ export default function HomePage() {
       setOutput(prev => ({...prev, isLoading: false}));
       addToast(err instanceof Error ? err.message : "Check your Puter sign-in and AI quota.", "error");
     } finally {
+      pending.current = null;
       setIsDetecting(false);
     }
   };
@@ -158,6 +162,13 @@ export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
+      {(output.isLoading || isDetecting) && (
+        <div className="sticky top-0 z-50 flex items-center justify-between gap-3 bg-slate-900 px-5 py-3 text-sm text-white">
+          <span role="status">Waiting for Puter. Check for a sign-in popup.</span>
+          <button className="shrink-0 rounded-lg border border-white/30 px-3 py-2"
+            onClick={() => pending.current?.abort()}>Stop waiting</button>
+        </div>
+      )}
 
       <main aria-busy={output.isLoading || isDetecting} ref={el => { if (el) el.inert = output.isLoading || isDetecting; }} className="flex flex-1 flex-col gap-4 px-4 py-5 sm:px-6 max-w-[1600px] mx-auto w-full">
 
@@ -175,7 +186,7 @@ export default function HomePage() {
               </span>
             </h2>
             <p className="mt-1 font-body text-sm text-white/70">
-              AI actions send code to Puter and its model provider. Sign-in and usage limits may apply. Never submit secrets.
+              AI actions send code to Puter and its model provider. Sign-in, quotas and charges may apply. Never submit secrets.
             </p>
           </div>
 

@@ -32,7 +32,7 @@ test('preserve markdown, reject blank responses, invalid input and cancelled sig
   await assert.rejects(runCloud('comment',input,provider(' ')),/Incomplete/)
   await assert.rejects(runCloud('translate',{...input,targetLang:'rust'},provider('')), /different/)
   await assert.rejects(runCloud('translate',{...input,code:'x'.repeat(15001)},provider('')), /15,000/)
-  await assert.rejects(runCloud('translate',input,{auth:{isSignedIn:()=>false,signIn:async()=>{}}}), /Sign in/)
+  await assert.rejects(runCloud('translate',input,{...provider(''),auth:{isSignedIn:()=>false,signIn:async()=>{}}}), /Sign in/)
 })
 
 test('provider text blocks and interrupted authentication', async () => {
